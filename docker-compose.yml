@@ -1,0 +1,47 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: cipherchat-postgres
+    environment:
+      POSTGRES_DB: cipherchat
+      POSTGRES_USER: cipherchat
+      POSTGRES_PASSWORD: cipherchat
+    ports:
+      - "5433:5432"
+    volumes:
+      - cipherchat_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cipherchat"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: cipherchat-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/cipherchat
+      SPRING_DATASOURCE_USERNAME: cipherchat
+      SPRING_DATASOURCE_PASSWORD: cipherchat
+      CIPHERCHAT_JWT_SECRET: change-me-in-dev-must-be-at-least-32-chars!!
+      CIPHERCHAT_ACCESS_TOKEN_MINUTES: 15
+      CIPHERCHAT_REFRESH_TOKEN_DAYS: 30
+      CIPHERCHAT_CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173
+      CIPHERCHAT_MAX_ENVELOPES_PER_MESSAGE: 20
+      CIPHERCHAT_MAX_CIPHERTEXT_BYTES: 65536
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build: ./frontend
+    container_name: cipherchat-frontend
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  cipherchat_pg:
